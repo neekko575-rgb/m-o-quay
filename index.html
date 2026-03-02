@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DJ Cat Music - Neon Gradient</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root { --primary: #22c55e; --bg: #020617; }
+        body { background: var(--bg); color: #f8fafc; font-family: 'Segoe UI', sans-serif; margin: 0; overflow: hidden; height: 100vh; }
+        
+        /* Sao lấp lánh dày đặc */
+        .stars-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+        .star { position: absolute; background: white; border-radius: 50%; opacity: 0; animation: twinkle var(--duration) infinite; }
+        @keyframes twinkle { 0%, 100% { opacity: 0; } 50% { opacity: 0.8; } }
+
+        /* Container chính */
+        .main-app {
+            position: relative; z-index: 10; width: 100%; max-width: 1000px; height: 100vh;
+            display: grid; grid-template-columns: 1fr; gap: 10px; padding: 10px;
+        }
+        @media (min-width: 768px) {
+            body { display: flex; align-items: center; justify-content: center; }
+            .main-app { grid-template-columns: 320px 1fr; height: 680px; background: rgba(15, 23, 42, 0.9); border-radius: 40px; border: 1px solid rgba(255,255,255,0.1); padding: 30px; backdrop-filter: blur(15px); }
+        }
+
+        /* DJ Mèo Xoay */
+        #disc-outer {
+            width: 180px; height: 180px; border-radius: 50%; padding: 5px;
+            background: linear-gradient(45deg, #22c55e, #3b82f6, #a855f7);
+            margin: 0 auto 20px; position: relative; box-shadow: 0 0 25px rgba(34, 197, 94, 0.3);
+        }
+        #disc-container {
+            width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
+            background: #000; display: flex; align-items: center; justify-content: center;
+        }
+        #disc-container img { width: 110%; height: 110%; object-fit: cover; }
+        .rotating { animation: spin 10s linear infinite; }
+        .paused { animation-play-state: paused; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        /* Thanh Input Gradient (Âm lượng & Tiến trình) */
+        input[type="range"] {
+            -webkit-appearance: none; background: #1e293b; border-radius: 10px; height: 6px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 15px; height: 15px; background: #fff; 
+            border-radius: 50%; cursor: pointer; box-shadow: 0 0 10px rgba(255,255,255,0.5);
+            border: 2px solid #22c55e;
+        }
+        /* Hiệu ứng màu chảy cho thanh tiến trình */
+        #progress { background: linear-gradient(to right, #22c55e 0%, #3b82f6 50%, #a855f7 100%); }
+
+        /* Sóng nhạc */
+        #visualizer { width: 100%; height: 70px; border-radius: 15px; background: rgba(0,0,0,0.4); }
+
+        .playlist-item.active { background: linear-gradient(90deg, #1d4ed8, #a855f7); color: white; }
+        .song-item.active { background: rgba(34, 197, 94, 0.15); color: #22c55e; border-left: 4px solid #22c55e; }
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="stars-container" id="stars"></div>
+
+<div class="main-app">
+    <div class="flex flex-col h-full overflow-hidden border-b md:border-b-0 md:border-r border-slate-800/50 pb-4 md:pb-0 md:pr-6">
+        <div id="disc-outer">
+            <div id="disc-container" class="rotating paused">
+                <img src="https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExOHIycXpsYmR4Znd3ZWZ3Znd3ZWZ3Znd3ZWZ3Znd3ZWZ3Znd3ZWZ3JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/GeimqsH0TLDt4tScGw/giphy.gif" alt="DJ Cat">
+            </div>
+        </div>
+        
+        <div class="flex justify-between items-center mb-3 px-2">
+            <span class="text-[11px] font-black text-slate-500 uppercase tracking-widest">Danh sách phát</span>
+            <button onclick="addPlaylist()" class="text-blue-500 hover:text-white transition"><i class="fas fa-plus-circle text-lg"></i></button>
+        </div>
+        <div id="playlist-list" class="flex-1 overflow-y-auto custom-scroll space-y-2 pr-2"></div>
+    </div>
+
+    <div class="flex flex-col h-full overflow-hidden">
+        <div class="px-2 mb-4">
+            <p class="text-[10px] text-green-500 font-bold mb-1 uppercase tracking-widest">Now Playing</p>
+            <h2 id="current-title" class="text-xl md:text-2xl font-black truncate text-white mb-3">Mời bạn chọn nhạc...</h2>
+            <canvas id="visualizer"></canvas>
+        </div>
+
+        <div class="bg-slate-900/90 p-5 rounded-3xl mb-4 border border-white/5 shadow-2xl">
+            <input type="range" id="progress" value="0" class="w-full mb-5 cursor-pointer">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-6">
+                    <button onclick="prevTrack()" class="text-xl text-slate-400 active:text-white transition"><i class="fas fa-backward-step"></i></button>
+                    <button onclick="togglePlay()" id="play-btn" class="w-14 h-14 bg-white text-black rounded-full flex items-center justify-center text-xl shadow-[0_0_20px_rgba(255,255,255,0.3)] active:scale-90 transition">
+                        <i class="fas fa-play ml-1"></i>
+                    </button>
+                    <button onclick="nextTrack()" class="text-xl text-slate-400 active:text-white transition"><i class="fas fa-forward-step"></i></button>
+                </div>
+                
+                <div class="flex items-center gap-3 bg-slate-800 p-2.5 px-4 rounded-2xl border border-white/10">
+                    <i class="fas fa-volume-high text-slate-400 text-xs"></i>
+                    <input type="range" id="volume" min="0" max="1" step="0.01" value="0.8" class="w-20 md:w-28 h-1.5" style="background: linear-gradient(to right, #22c55e, #3b82f6);">
+                </div>
+            </div>
+        </div>
+
+        <div class="flex-1 flex flex-col overflow-hidden">
+            <div class="flex justify-between items-center mb-3 px-2">
+                <span id="song-count" class="text-[10px] text-slate-500 font-bold uppercase tracking-wider">0 Bài hát</span>
+                <label class="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-4 py-1.5 rounded-full text-[11px] font-black cursor-pointer shadow-lg active:opacity-80">
+                    + THÊM FILE MP3 <input type="file" id="file-input" multiple accept="audio/*" class="hidden">
+                </label>
+            </div>
+            <div id="song-list" class="flex-1 overflow-y-auto custom-scroll space-y-1 pr-1"></div>
+        </div>
+    </div>
+</div>
+
+<audio id="audio-player" crossorigin="anonymous"></audio>
+
+<script>
+    // Dữ liệu ban đầu
+    let data = JSON.parse(localStorage.getItem('cat_neon_v1')) || { "My Favorites": [] };
+    let currentPl = Object.keys(data)[0];
+    let currentIndex = 0;
+    let audioCtx, analyser, source, canvas, ctx;
+    let isInit = false;
+
+    const audio = document.getElementById('audio-player');
+    const playBtn = document.getElementById('play-btn');
+    const disc = document.getElementById('disc-container');
+
+    // Tạo bầu trời sao cực dày
+    const stars = document.getElementById('stars');
+    for(let i=0; i<120; i++) {
+        const s = document.createElement('div');
+        s.className = 'star';
+        s.style.cssText = `left:${Math.random()*100}%; top:${Math.random()*100}%; width:${Math.random()*2+1}px; height:${Math.random()*2+1}px; --duration:${2+Math.random()*3}s; animation-delay:${Math.random()*5}s`;
+        stars.appendChild(s);
+    }
+
+    function initAudio() {
+        if (isInit) return;
+        try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            analyser = audioCtx.createAnalyser();
+            source = audioCtx.createMediaElementSource(audio);
+            source.connect(analyser);
+            analyser.connect(audioCtx.destination);
+            analyser.fftSize = 128;
+            canvas = document.getElementById('visualizer');
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            ctx = canvas.getContext('2d');
+            isInit = true;
+            draw();
+        } catch(e) { console.log("Audio Error"); }
+    }
+
+    function draw() {
+        requestAnimationFrame(draw);
+        const buffer = analyser.frequencyBinCount;
+        const dataArr = new Uint8Array(buffer);
+        analyser.getByteFrequencyData(dataArr);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const barWidth = (canvas.width / buffer) * 2.5;
+        let x = 0;
+        for(let i=0; i<buffer; i++) {
+            const h = (dataArr[i] / 255) * canvas.height;
+            // Gradient cho cột sóng
+            const g = ctx.createLinearGradient(0, canvas.height, 0, 0);
+            g.addColorStop(0, '#22c55e');
+            g.addColorStop(1, '#a855f7');
+            ctx.fillStyle = g;
+            ctx.fillRect(x, canvas.height - h, barWidth - 1.5, h);
+            x += barWidth;
+        }
+    }
+
+    async function playTrack(i) {
+        if(!data[currentPl][i]) return;
+        initAudio();
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+        currentIndex = i;
+        audio.src = data[currentPl][i].url;
+        document.getElementById('current-title').innerText = data[currentPl][i].title;
+        audio.play();
+        render();
+    }
+
+    function togglePlay() {
+        if(data[currentPl].length === 0) return;
+        if(!audio.src) playTrack(0);
+        else audio.paused ? audio.play() : audio.pause();
+    }
+
+    function render() {
+        // Render Playlists
+        document.getElementById('playlist-list').innerHTML = Object.keys(data).map(name => `
+            <div onclick="switchPl('${name}')" class="playlist-item p-3.5 rounded-2xl cursor-pointer text-xs font-black transition flex justify-between items-center ${name === currentPl ? 'active shadow-lg' : 'text-slate-400 hover:bg-white/5'}">
+                <span><i class="fas fa-music mr-3"></i>${name}</span>
+                ${name !== 'My Favorites' ? `<i onclick="delPl('${name}')" class="fas fa-xmark opacity-40 hover:opacity-100"></i>` : ''}
+            </div>
+        `).join('');
+
+        // Render Songs
+        const songs = data[currentPl];
+        document.getElementById('song-count').innerText = `${songs.length} BÀI HÀT`;
+        document.getElementById('song-list').innerHTML = songs.map((s, i) => `
+            <div onclick="playTrack(${i})" class="song-item p-4 rounded-2xl cursor-pointer flex justify-between items-center transition ${i === currentIndex && audio.src ? 'active' : 'text-slate-300 hover:bg-white/5'}">
+                <div class="flex items-center gap-3 truncate">
+                    <span class="text-[10px] font-bold opacity-30">${(i+1).toString().padStart(2, '0')}</span>
+                    <span class="text-sm truncate font-semibold">${s.title}</span>
+                </div>
+                <i class="fas ${i === currentIndex && !audio.paused ? 'fa-chart-simple fa-beat-fade' : 'fa-circle-play opacity-20'} text-lg"></i>
+            </div>
+        `).join('');
+        localStorage.setItem('cat_neon_v1', JSON.stringify(data));
+    }
+
+    document.getElementById('file-input').onchange = (e) => {
+        Array.from(e.target.files).forEach(f => {
+            data[currentPl].push({ title: f.name.replace(/\.[^/.]+$/, ""), url: URL.createObjectURL(f) });
+        });
+        render();
+    };
+
+    function addPlaylist() {
+        const n = prompt("Tên playlist mới:");
+        if(n && !data[n]) { data[n] = []; currentPl = n; render(); }
+    }
+    function switchPl(n) { currentPl = n; currentIndex = 0; render(); }
+    function delPl(n) { if(confirm("Xóa playlist này?")) { delete data[n]; currentPl="My Favorites"; render(); } }
+
+    audio.onplay = () => { playBtn.innerHTML = '<i class="fas fa-pause"></i>'; disc.classList.remove('paused'); };
+    audio.onpause = () => { playBtn.innerHTML = '<i class="fas fa-play ml-1"></i>'; disc.classList.add('paused'); };
+    audio.ontimeupdate = () => { if(audio.duration) document.getElementById('progress').value = (audio.currentTime / audio.duration) * 100; };
+    document.getElementById('progress').oninput = (e) => { audio.currentTime = (e.target.value / 100) * audio.duration; };
+    document.getElementById('volume').oninput = (e) => { 
+        audio.volume = e.target.value; 
+        e.target.style.background = `linear-gradient(to right, #22c55e 0%, #3b82f6 ${e.target.value*100}%, #1e293b 100%)`;
+    };
+    audio.onended = () => nextTrack();
+
+    function nextTrack() { if(data[currentPl].length > 0) playTrack((currentIndex + 1) % data[currentPl].length); }
+    function prevTrack() { if(data[currentPl].length > 0) playTrack((currentIndex - 1 + data[currentPl].length) % data[currentPl].length); }
+
+    render();
+</script>
+</body>
+</html>
